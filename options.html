@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Last Tour — settings</title>
+  <style>
+    body {
+      margin: 0; padding: 40px;
+      background: #0c0d10; color: #c4c8ca;
+      font-family: "Courier New", ui-monospace, monospace;
+    }
+    h1 { font-size: 16px; letter-spacing: 0.3em; text-transform: uppercase; color: #7e8388; font-weight: 400; }
+    .row { display: flex; align-items: center; gap: 12px; margin: 18px 0; max-width: 420px; }
+    label { flex: 1; font-size: 13px; }
+    input[type="checkbox"] { accent-color: #c98f47; }
+    select, input[type="number"] {
+      background: #16181c; border: 1px solid #2c2f35; color: #c4c8ca;
+      font-family: inherit; padding: 6px 8px;
+    }
+    .note { color: #7e8388; font-size: 12px; max-width: 420px; line-height: 1.6; margin-top: 30px; border-top: 1px solid #2c2f35; padding-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>Last Tour</h1>
+
+  <div class="row">
+    <label for="snow">Snowfall density</label>
+    <select id="snow">
+      <option value="light">light</option>
+      <option value="normal" selected>normal</option>
+      <option value="heavy">heavy</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <label for="ambient-auto">Start ambience automatically</label>
+    <input type="checkbox" id="ambient-auto" />
+  </div>
+
+  <p class="note">
+    Settings are saved per browser. Some options take effect on the next new tab.
+    This is a fan project in the spirit of <em>Shoujo Shuumatsu Ryokou</em>; all art
+    is drawn procedurally and audio is synthesized — no copyrighted assets are bundled.
+  </p>
+
+  <script src="js/options.js"></script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Last Tour</title>
+  <link rel="stylesheet" href="css/newtab.css" />
+</head>
+<body>
+  <!-- The layered city + snow + kettenkrad + two girls render here -->
+  <canvas id="scene"></canvas>
+
+  <!-- Faint vignette overlay for mood -->
+  <div id="vignette"></div>
+
+  <main id="hud">
+    <section id="clock-block">
+      <div id="clock">--:--</div>
+      <div id="date">—</div>
+    </section>
+
+    <section id="quote-block">
+      <p id="quote">…</p>
+    </section>
+
+    <!-- Bookmarks shown as supply caches -->
+    <section id="caches" aria-label="Supply caches"></section>
+  </main>
+
+  <!-- Bottom toolbar: ambience, journal -->
+  <nav id="toolbar">
+    <button id="btn-ambience" class="tool" title="End-of-world ambience">
+      <span class="glyph">♪</span><span class="label">ambience</span>
+    </button>
+    <button id="btn-journal" class="tool" title="Chito's journal">
+      <span class="glyph">✎</span><span class="label">journal</span>
+    </button>
+  </nav>
+
+  <!-- Journal drawer -->
+  <aside id="journal" class="panel hidden">
+    <header>
+      <span>journal</span>
+      <button id="journal-close" aria-label="close">×</button>
+    </header>
+    <form id="journal-form">
+      <input id="journal-input" type="text" placeholder="a small thing worth remembering…" maxlength="200" />
+    </form>
+    <ul id="journal-list"></ul>
+  </aside>
+
+  <script src="js/quotes.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/ambience.js"></script>
+  <script src="js/journal.js"></script>
+  <script src="js/caches.js"></script>
+  <script src="js/newtab.js"></script>
+</body>
+</html>

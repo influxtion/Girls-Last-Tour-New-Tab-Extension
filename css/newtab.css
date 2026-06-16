@@ -1,0 +1,259 @@
+/* Last Tour — newtab styling.
+   Flat, matte, grim. Dead concrete + one warm light.
+   No glass, no blur, no decorative gradients. Hard 1px edges only. */
+
+:root {
+  --void: #0c0d10;       /* deepest background */
+  --ash: #16181c;        /* near-black concrete */
+  --concrete: #23262b;
+  --fog: #353941;
+  --snow: #c4c8ca;       /* dim white */
+  --snow-dim: #7e8388;
+  --amber: #c98f47;      /* the one warm light in the world */
+  --rust: #6f5440;
+  --ui-line: #2c2f35;    /* solid hairline, not translucent */
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--void);
+  color: var(--snow);
+  font-family: "Courier New", ui-monospace, monospace;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+}
+
+/* Crisp pixels, no smoothing */
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  image-rendering: pixelated;
+  display: block;
+  z-index: 0;
+}
+
+
+/* Plain darkening at the edges — no color, just less light. */
+#vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: inset 0 0 240px 40px rgba(0,0,0,0.7);
+}
+
+#hud {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 9vh;
+  pointer-events: none;
+  /* hard 1px drop shadow — keeps text legible over the moving scene
+     without any glow/blur (stays flat). */
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+}
+
+#clock-block { text-align: center; }
+
+#clock {
+  font-size: clamp(48px, 9vw, 120px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--snow);
+}
+
+#date {
+  margin-top: 4px;
+  font-size: clamp(12px, 1.4vw, 16px);
+  letter-spacing: 0.35em;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--snow);
+}
+
+#quote-block {
+  max-width: 520px;
+  margin-top: 26px;
+  text-align: center;
+  /* Reserve a fixed height (~ the longest quote) and centre the line inside,
+     so the caches below settle once and never shift as quotes fade/rotate. */
+  min-height: 8em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#quote {
+  font-size: clamp(14px, 1.55vw, 18px);
+  line-height: 1.6;
+  font-weight: 600;
+  color: var(--snow);
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+
+#quote.show { opacity: 1; }
+
+/* Supply caches (bookmarks) — flat stencilled ration tins.
+   Kept in the upper-centre, under the quote, so the lower half of the
+   screen stays clear for the Kettenkrad. */
+#caches {
+  margin-top: 36px;
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 760px;
+  pointer-events: auto;
+}
+
+.cache {
+  width: 80px;
+  text-decoration: none;
+  color: var(--snow-dim);
+  text-align: center;
+  transition: color 0.15s ease;
+}
+
+.cache:hover { color: var(--snow); }
+
+/* Ration tin: flat steel body, rolled lid/base rims, stencilled label band.
+   No gradients — the rims read purely off the flat tonal steps. */
+.cache .can {
+  position: relative;
+  width: 40px;
+  height: 52px;
+  margin: 6px auto 12px;   /* rims overhang ~3px top/bottom */
+  background: var(--fog);   /* cold steel body */
+  border: 1px solid var(--ui-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s ease;
+}
+/* top rim — the seamed lid, the lit edge of the metal */
+.cache .can::before {
+  content: '';
+  position: absolute;
+  left: -3px; right: -3px; top: -4px;
+  height: 6px;
+  background: var(--snow-dim);
+  border: 1px solid var(--ui-line);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+/* base rim — the foot, sitting in shadow */
+.cache .can::after {
+  content: '';
+  position: absolute;
+  left: -3px; right: -3px; bottom: -4px;
+  height: 5px;
+  background: var(--concrete);
+  border: 1px solid var(--ui-line);
+  transition: border-color 0.15s ease;
+}
+/* wrap-around label band carrying the stencilled site initial */
+.cache .can .band {
+  width: 100%;
+  height: 24px;
+  background: var(--ash);
+  border-top: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  color: var(--amber);     /* the one warm light, stamped on the ration */
+  transition: color 0.15s ease;
+}
+.cache:hover .can,
+.cache:hover .can::before,
+.cache:hover .can::after { border-color: var(--rust); }
+.cache:hover .can::before { background: var(--snow); }
+.cache:hover .can .band { color: var(--snow); }
+.cache .name {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Toolbar — flat slabs, opaque. */
+#toolbar {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+}
+
+.tool {
+  background: var(--ash);
+  border: 1px solid var(--ui-line);
+  color: var(--snow-dim);
+  font-family: inherit;
+  padding: 8px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.1em;
+  transition: color 0.12s, border-color 0.12s;
+}
+.tool:hover { color: var(--snow); border-color: var(--fog); }
+.tool.active { color: var(--amber); border-color: var(--amber); }
+.tool .glyph { font-size: 14px; }
+.tool .label { font-size: 11px; text-transform: lowercase; }
+
+/* Panels — solid, opaque, hard-edged. */
+.panel {
+  position: fixed;
+  z-index: 4;
+  background: var(--ash);
+  border: 1px solid var(--ui-line);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.panel.hidden { opacity: 0; pointer-events: none; transform: translateY(8px); }
+
+#journal {
+  top: 0; right: 0; height: 100%; width: 320px;
+  padding: 18px;
+  display: flex; flex-direction: column;
+}
+#journal.hidden { transform: translateX(12px); }
+#journal header { display: flex; justify-content: space-between; align-items: center; letter-spacing: 0.3em; text-transform: uppercase; color: var(--snow-dim); font-size: 12px; }
+#journal-close { background: none; border: none; color: var(--snow-dim); font-size: 20px; cursor: pointer; line-height: 1; }
+#journal-close:hover { color: var(--snow); }
+#journal-form { margin: 14px 0; }
+#journal-input {
+  width: 100%; background: var(--void); border: 1px solid var(--ui-line);
+  color: var(--snow); font-family: inherit; padding: 10px; font-size: 13px;
+}
+#journal-input:focus { outline: none; border-color: var(--amber); }
+#journal-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+#journal-list li {
+  font-size: 13px; line-height: 1.5; color: var(--snow-dim);
+  padding: 10px 0; border-bottom: 1px solid var(--ui-line);
+  display: flex; justify-content: space-between; gap: 8px;
+}
+#journal-list li .entry-text { flex: 1; }
+#journal-list li time { font-size: 10px; opacity: 0.5; white-space: nowrap; }
+#journal-list li button {
+  background: none; border: none; color: var(--snow-dim); cursor: pointer; opacity: 0; transition: opacity 0.15s;
+}
+#journal-list li:hover button { opacity: 0.6; }
+
+/* The one concession to motion: a slow, near-invisible grain would go here
+   as a tiled PNG if desired. Left out to keep the build asset-free. */

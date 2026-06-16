@@ -1,0 +1,256 @@
+/* scene.js — procedural pixel-art layered city, snowfall, and the Kettenkrad.
+   Everything is drawn to an offscreen low-res buffer then scaled up with
+   nearest-neighbour, so it reads as honest pixel art with no asset files.
+
+   Palette is deliberately dead: greys and cold blues, one amber lamp.
+   The look is matte and flat — silhouettes, not gradients. */
+
+(function () {
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+
+  // Internal render resolution (small on purpose). Scaled up to the window.
+  const RW = 320;
+  let RH = 200;
+  const buf = document.createElement('canvas');
+  const bctx = buf.getContext('2d');
+
+  const PAL = {
+    sky:      '#0c0d10',
+    skyGlow:  '#15171c',
+    far:      '#191c21',
+    mid:      '#23262b',
+    near:     '#2c3037',
+    fore:     '#16181c',
+    edgeLite: '#33373f',
+    snow:     '#c4c8ca',
+    snowDim:  '#9aa0a4',
+    amber:    '#c98f47',
+    amberDim: '#7a5a30',
+    // vehicle
+    krad:     '#3a3d33',   // olive-grey body
+    kradMid:  '#2e3129',
+    kradDk:   '#202219',
+    steel:    '#4a4e44',   // catches light
+    // figures
+    coatChi:  '#6f6256',   // Chito — warmer brown coat
+    coatYuu:  '#5a6058',   // Yuuri — cooler grey-green coat
+    skin:     '#9c8670',
+    hair:     '#1d1e1b',
+    scarf:    '#7a5b46'
+  };
+
+  // A deterministic pseudo-random so the city is stable between frames.
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Build the city as columns of stacked buildings per parallax layer.
+  // The column array is treated as one tile of width `span`; scrolling wraps
+  // by `span`, so the skyline repeats seamlessly with no per-column snapping.
+  let layers = [];
+  function buildLayers() {
+    layers = [];
+    const defs = [
+      { color: PAL.far,  yBase: 0.46, h: 0.22, density: 0.55, speed: 3.2,  lit: 0.05 },
+      { color: PAL.mid,  yBase: 0.60, h: 0.32, density: 0.62, speed: 7.0,  lit: 0.07 },
+      { color: PAL.near, yBase: 0.74, h: 0.44, density: 0.70, speed: 13.0, lit: 0.10 }
+    ];
+    defs.forEach((d, li) => {
+      const rng = mulberry32(1337 + li * 91);
+      const cols = [];
+      const colW = 6 + li * 2;
+      // Enough columns to more than cover the screen so the tile is wide.
+      const n = Math.ceil(RW / colW) + 12;
+      for (let i = 0; i < n; i++) {
+        const tall = rng() < d.density;
+        // Occasional tower spikes for the layered-megacity feel.
+        const spike = rng() < 0.12 ? 1.5 : 1.0;
+        const top = d.yBase * RH - (tall ? rng() * d.h * RH * spike : rng() * d.h * RH * 0.35);
+        const windows = [];
+        if (tall) {
+          const wy0 = Math.floor(top) + 4;
+          for (let y = wy0; y < d.yBase * RH; y += 5) {
+            for (let x = 1; x < colW - 1; x += 3) {
+              if (rng() < d.lit) windows.push([x, y - wy0]);
+            }
+          }
+        }
+        cols.push({ top: Math.floor(top), w: colW, windows, wy0: Math.floor(top) + 4 });
+      }
+      layers.push({ color: d.color, speed: d.speed, cols, colW, span: n * colW, scroll: 0 });
+    });
+  }
+
+  // Snow particles
+  let snow = [];
+  let snowDensity = 1.0;   // scaled by the options page (light/normal/heavy)
+  function buildSnow() {
+    const rng = mulberry32(7);
+    snow = [];
+    const count = Math.floor(RW * RH / 900 * snowDensity);
+    for (let i = 0; i < count; i++) {
+      snow.push({
+        x: rng() * RW,
+        y: rng() * RH,
+        vy: 8 + rng() * 18,   // px per second
+        vx: -2 - rng() * 5,
+        big: rng() < 0.25
+      });
+    }
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    RH = Math.round(RW * (window.innerHeight / window.innerWidth));
+    buf.width = RW;
+    buf.height = RH;
+    bctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = false;
+    buildLayers();
+    buildSnow();
+  }
+
+  // Draw a single building column at screen-x `x`.
+  function drawCol(c, x, color) {
+    if (x <= -c.w || x >= RW) return;
+    const ix = Math.floor(x);
+    bctx.fillStyle = color;
+    bctx.fillRect(ix, c.top, c.w, RH - c.top);
+    bctx.fillStyle = PAL.edgeLite;          // top edge catches faint light
+    bctx.fillRect(ix, c.top, c.w, 1);
+    bctx.fillStyle = PAL.amberDim;          // sparse lit windows
+    for (const [wx, wy] of c.windows) {
+      bctx.fillRect(ix + wx, c.wy0 + wy, 1, 2);
+    }
+  }
+
+  // ── Kettenkrad + Chito & Yuuri ────────────────────────────────────────
+  // The figures + machine are a hand-authored sprite (assets/kettenkrad.png,
+  // 56x40, generated by tools/make-sprite.ps1). Drop your own PNG at that
+  // path to replace it. Glow, shadow, idle bob and exhaust stay dynamic.
+  const SPRITE_W = 48, SPRITE_H = 42;
+  // Where the sprite's wheels sit relative to its top (for grounding it).
+  const SPRITE_GROUND = 38;
+  const sprite = new Image();
+  let spriteReady = false;
+  sprite.onload = () => { spriteReady = true; };
+  sprite.src = 'assets/kettenkrad.png';
+
+  // Where the machine parks. Lower-left so its headlamp beam sweeps right
+  // across the city and it stays clear of the centred HUD text.
+  const KRAD_X = 0.24;   // fraction of width (machine centre)
+  const KRAD_Y = 0.92;   // fraction of height (ground line)
+
+  function drawKettenkrad(t) {
+    const cx = Math.floor(RW * KRAD_X);     // machine centre
+    const oy = Math.floor(RH * KRAD_Y);     // ground line
+    const left = cx - Math.floor(SPRITE_W / 2);
+    const top = oy - SPRITE_GROUND;
+    // Idle: a quick 1px engine vibration.
+    const by = Math.sin(t / 90) > 0.55 ? 1 : 0;
+
+    // ground shadow (flat, one shade above the background)
+    bctx.fillStyle = PAL.fore;
+    bctx.fillRect(left + 6, oy + 1, 40, 2);
+
+    // headlamp glow — the one warm light, layered alpha for a soft cone.
+    // Anchored to the sprite's lamp (~x39, y28 in sprite space).
+    const lampX = left + 40, lampY = top + 28 - by;
+    bctx.fillStyle = 'rgba(201,143,71,0.045)';
+    bctx.fillRect(lampX, lampY - 5, 64, 14);
+    bctx.fillStyle = 'rgba(201,143,71,0.07)';
+    bctx.fillRect(lampX, lampY - 2, 42, 8);
+
+    if (spriteReady) {
+      bctx.drawImage(sprite, left, top - by, SPRITE_W, SPRITE_H);
+    } else {
+      // minimal fallback silhouette until the PNG loads
+      bctx.fillStyle = PAL.krad;
+      bctx.fillRect(left + 8, top + 24 - by, 30, 10);
+    }
+
+    // faint exhaust puff drifting up-left from the rear
+    const phase = (t / 1400) % 1;
+    const puffY = top + 26 - phase * 14;
+    const a = (0.18 * (1 - phase)).toFixed(3);
+    bctx.fillStyle = `rgba(150,156,160,${a})`;
+    bctx.fillRect(left + 6 - Math.floor(phase * 6), Math.floor(puffY), 2, 2);
+  }
+
+  let last = 0;
+  function frame(t) {
+    if (!last) last = t;
+    const dt = Math.min((t - last) / 1000, 0.05); // seconds, capped
+    last = t;
+
+    // sky
+    bctx.fillStyle = PAL.sky;
+    bctx.fillRect(0, 0, RW, RH);
+    bctx.fillStyle = PAL.skyGlow;                   // faint horizon glow
+    bctx.fillRect(0, Math.floor(RH * 0.4), RW, Math.floor(RH * 0.25));
+
+    // parallax city — seamless infinite scroll
+    for (const layer of layers) {
+      layer.scroll += layer.speed * dt;
+      let base = -(layer.scroll % layer.span);      // in (-span, 0]
+      // Draw two tiled copies so the seam never reaches the screen edge.
+      for (let copy = 0; copy < 2; copy++) {
+        const offset = base + copy * layer.span;
+        for (let i = 0; i < layer.cols.length; i++) {
+          drawCol(layer.cols[i], offset + i * layer.colW, layer.color);
+        }
+      }
+    }
+
+    drawKettenkrad(t);
+
+    // snow on top
+    for (const s of snow) {
+      s.y += s.vy * dt;
+      s.x += s.vx * dt;
+      if (s.y > RH) { s.y = -1; s.x = Math.random() * RW; }
+      if (s.x < 0) s.x = RW;
+      bctx.fillStyle = s.big ? PAL.snow : PAL.snowDim;
+      bctx.fillRect(Math.floor(s.x), Math.floor(s.y), s.big ? 2 : 1, s.big ? 2 : 1);
+    }
+
+    // blit scaled
+    ctx.drawImage(buf, 0, 0, RW, RH, 0, 0, canvas.width, canvas.height);
+    if (active) rafId = requestAnimationFrame(frame);
+  }
+
+  // Animation loop. Gated by an active flag (newtab.js starts it on load).
+  let active = false;
+  let rafId = null;
+  function start() {
+    if (active) return;
+    active = true;
+    last = 0;
+    rafId = requestAnimationFrame(frame);
+  }
+  function stop() {
+    active = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+
+  window.addEventListener('resize', resize, { passive: true });
+  resize();
+
+  // Public hooks for newtab.js / options.
+  window.LastTourScene = {
+    setSnowDensity(level) {
+      snowDensity = level === 'light' ? 0.45 : level === 'heavy' ? 2.0 : 1.0;
+      buildSnow();
+    },
+    setActive(on) { on ? start() : stop(); }
+  };
+})();

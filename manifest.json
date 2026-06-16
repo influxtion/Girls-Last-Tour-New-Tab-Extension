@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Last Tour — Shoujo Shuumatsu Newtab",
+  "version": "0.1.0",
+  "description": "A quiet end-of-the-world new tab: a layered city in the snow, the Kettenkrad idling, ambience, a focus drive, and a journal. Girls' Last Tour themed.",
+  "icons": {
+    "16": "assets/icon16.png",
+    "48": "assets/icon48.png",
+    "128": "assets/icon128.png"
+  },
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "permissions": ["storage", "topSites"],
+  "options_page": "options.html"
+}
